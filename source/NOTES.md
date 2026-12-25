@@ -9,12 +9,12 @@ adds a layer of sound and tells a short piece of checked history. The last lamp 
     node build.mjs                 writes ../The Lamplighter.html
     node build.mjs other.html      writes somewhere else, for trying things out
 
-Text, sound, movement and looks only need that. If you change the shape of the building (`src/geo.js`), work out the light again first (needs a Mac with Apple silicon, about 95 seconds):
+Text, sound, movement and looks only need that. If you change the shape of the building (`src/geo.js`), work out the light again first. A Mac with Apple silicon takes about 95 seconds. Elsewhere it needs Embree 4 and an hour or more on four cores:
 
     bake/all.sh 1024 2048 24       rays per point, picture size, quality (lower is better)
-    bake/all.sh 64 2048 26         a quick, rough one (about 15 seconds)
+    bake/all.sh 64 2048 26         a quick, rough one
 
-`bake/export.mjs` writes the geometry out, `bake/bake.swift` follows the light with Metal ray tracing, `bake/pack.mjs` packs the result into `baked/*.avif`.
+`bake/export.mjs` writes the geometry out, `bake/bake.swift` follows the light with Metal ray tracing (`bake/bake.cpp` does the same on an ordinary processor), `bake/pack.mjs` packs the result into `baked/*.avif`.
 The page checks that the light and the building belong together, so an old bake with a changed building stops with an error.
 
 ## Where things are (`src/`)
