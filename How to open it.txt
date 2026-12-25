@@ -1,0 +1,27 @@
+THE LAMPLIGHTER
+
+Double-click "The Lamplighter.html". It opens in your browser. It needs no internet.
+
+Headphones help. It takes about ten minutes.
+
+  Light the first lamp   You walk. Click where you want to go, drag to look around.
+  Just watch             It walks for you.
+
+At the end, choose "Walk in the daylight". Every room has one more thing to tell,
+and the way out is worth it.
+
+At the very end you can also make a copy for someone, with their name in it.
+
+Keys, if you like them:
+  W A S D or arrows   walk and turn
+  Enter               do what the button says
+  G                   go to the next lamp
+  M                   sound on or off
+  F                   full screen
+  H                   hide the buttons
+  I                   sources
+
+There is a cat in almost every room. It does not mind being touched.
+
+It is made for a computer. The piece is one small file, so you can send it to anyone.
+The "source" folder is only needed if you want to change something.

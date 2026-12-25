@@ -1,0 +1,25 @@
+// nav.js — where you can walk, and the way from here to there. Two floors: 0 the ground (and the stairs), 1 the roof.
+export function makeNav(W){
+  const C=.1, X0=-17.6, Z0=-15.6, NX=404, NZ=492, N=NX*NZ, H=[new Float32Array(N).fill(NaN),new Float32Array(N).fill(NaN)], D=[new Uint8Array(N),new Uint8Array(N)], R=2.6; // D = distance to the nearest edge, in cells*10
+  const ix=x=>Math.max(0,Math.min(NX-1,Math.round((x-X0)/C))), iz=z=>Math.max(0,Math.min(NZ-1,Math.round((z-Z0)/C)));
+  for(const L of [0,1]){ const h=H[L]; for(const [x0,z0,x1,z1,f] of W.floors[L]) for(let j=iz(z0);j<=iz(z1);j++)for(let i=ix(x0);i<=ix(x1);i++){ const x=X0+i*C,z=Z0+j*C; if(x<x0-.001||x>x1+.001||z<z0-.001||z>z1+.001) continue; const y=f(x,z),k=j*NX+i; if(isNaN(h[k])||y>h[k]) h[k]=y; }
+    const solid=new Uint8Array(N); for(let k=0;k<N;k++) if(isNaN(h[k])) solid[k]=1;
+    for(const b of W.blocks[L]){ if(b[0]===0){ for(let j=iz(b[2]);j<=iz(b[4]);j++)for(let i=ix(b[1]);i<=ix(b[3]);i++) solid[j*NX+i]=1; } else { const [,x,z,r]=b; for(let j=iz(z-r);j<=iz(z+r);j++)for(let i=ix(x-r);i<=ix(x+r);i++) if(Math.hypot(X0+i*C-x,Z0+j*C-z)<=r) solid[j*NX+i]=1; } }
+    // distance from walls, in two sweeps
+    const d=new Float32Array(N).fill(99); for(let k=0;k<N;k++) if(solid[k]) d[k]=0; const S2=Math.SQRT2; for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){ const k=j*NX+i; if(i) d[k]=Math.min(d[k],d[k-1]+1); else d[k]=0; if(j){ d[k]=Math.min(d[k],d[k-NX]+1); if(i) d[k]=Math.min(d[k],d[k-NX-1]+S2); if(i<NX-1) d[k]=Math.min(d[k],d[k-NX+1]+S2); } } for(let j=NZ-1;j>=0;j--)for(let i=NX-1;i>=0;i--){ const k=j*NX+i; if(i<NX-1) d[k]=Math.min(d[k],d[k+1]+1); if(j<NZ-1){ d[k]=Math.min(d[k],d[k+NX]+1); if(i<NX-1) d[k]=Math.min(d[k],d[k+NX+1]+S2); if(i) d[k]=Math.min(d[k],d[k+NX-1]+S2); } }
+    for(let k=0;k<N;k++) D[L][k]=Math.min(255,d[k]*10); }
+  const ok=(L,k)=>D[L][k]>=R*10, cell=(x,z)=>iz(z)*NX+ix(x);
+  const V={C,X0,Z0,NX,NZ,H,D,walk:(L,x,z)=>ok(L,cell(x,z)), y:(L,x,z)=>{ const y=H[L][cell(x,z)]; return isNaN(y)?null:y; },
+    // the closest place to stand near a point
+    near(x,z,L,r=1.6,y=null){ let best=null,bd=1e9; const m=Math.ceil(r/C),ci=ix(x),cj=iz(z); for(let j=-m;j<=m;j++)for(let i=-m;i<=m;i++){ const a=ci+i,b=cj+j; if(a<0||b<0||a>=NX||b>=NZ) continue; const k=b*NX+a; if(!ok(L,k)) continue; let d=Math.hypot(i,j); if(y!=null) d+=Math.abs(H[L][k]-y)*8; if(d<bd){bd=d;best=[X0+a*C,Z0+b*C];} } return best&&bd*C<=r+2?best:null; },
+    // a shortest way that likes to keep off the walls. from and to are [x,z,level]
+    path(from,to){ const s=from[2]*N+cell(from[0],from[1]), g=to[2]*N+cell(to[0],to[1]); const gx=ix(to[0]),gz=iz(to[1]); if(!V.G){ V.G=new Float32Array(2*N); V.P=new Int32Array(2*N); } const G=V.G,P=V.P; G.fill(1e9); let hk=new Float64Array(4096),hv=new Int32Array(4096),n=0;
+      const push=(k,v)=>{ if(n>=hk.length){ const a=new Float64Array(n*2);a.set(hk);hk=a;const b=new Int32Array(n*2);b.set(hv);hv=b; } let i=n++; while(i){ const p=(i-1)>>1; if(hk[p]<=k) break; hk[i]=hk[p];hv[i]=hv[p];i=p; } hk[i]=k;hv[i]=v; }, pop=()=>{ const v=hv[0],k=hk[--n],w=hv[n]; let i=0; for(;;){ let c=2*i+1; if(c>=n) break; if(c+1<n&&hk[c+1]<hk[c]) c++; if(hk[c]>=k) break; hk[i]=hk[c];hv[i]=hv[c];i=c; } hk[i]=k;hv[i]=w; return v; };
+      const far=from[2]!==to[2], est=(k)=>{ const c=k%N,dx=Math.abs(c%NX-gx),dz=Math.abs((c/NX|0)-gz); return far?0:(dx+dz-.586*Math.min(dx,dz)); }; G[s]=0;P[s]=-1;push(est(s),s); const nb=[1,-1,NX,-NX,NX+1,NX-1,-NX+1,-NX-1]; let found=false,cnt=0; const done=new Uint8Array(2*N);
+      while(n){ const v=pop(); if(done[v]) continue; done[v]=1; cnt++; if(v===g){found=true;break;} const L=v>=N?1:0,c=v-L*N, h=H[L][c]; for(let q=0;q<8;q++){ const k=c+nb[q]; if(!ok(L,k)&&!(v===s)) continue; if(D[L][k]<12) continue; if(Math.abs(H[L][k]-h)>.45) continue; const w=G[v]+(q<4?1:1.414)*(1+Math.max(0,65-D[L][k])*.022), u=L*N+k; if(w<G[u]){ G[u]=w;P[u]=v;push(w+est(u),u); } } const O=1-L; if(ok(O,c)&&Math.abs(H[O][c]-h)<.32){ const u=O*N+c; if(G[v]+.5<G[u]){ G[u]=G[v]+.5;P[u]=v;push(G[v]+.5+est(u),u); } } }
+      V.cnt=cnt; if(!found) return null; let p=[]; for(let v=g;v>=0;v=P[v]){ const L=v>=N?1:0,c=v-L*N; p.push([X0+(c%NX)*C,Z0+(c/NX|0)*C,L]); } p.reverse(); p[0]=[from[0],from[1],from[2]]; p[p.length-1]=[to[0],to[1],to[2]];
+      // take out the staircase shape of the grid
+      for(let it=0;it<26;it++){ for(let i=1;i<p.length-1;i++){ const x=(p[i-1][0]+p[i+1][0])*.25+p[i][0]*.5,z=(p[i-1][1]+p[i+1][1])*.25+p[i][1]*.5; if(D[p[i][2]][cell(x,z)]>=R*10) { p[i][0]=x;p[i][1]=z; } } }
+      let d=0; for(let i=0;i<p.length;i++){ if(i) d+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]); p[i][3]=d; } p.len=d; return p; },
+    at(p,s){ if(s<=0) return [...p[0].slice(0,3),0]; if(s>=p.len) return [...p[p.length-1].slice(0,3),p.len]; let a=0,b=p.length-1; while(b-a>1){ const m=(a+b)>>1; p[m][3]<=s?a=m:b=m; } const t=(s-p[a][3])/Math.max(1e-6,p[b][3]-p[a][3]); return [p[a][0]+(p[b][0]-p[a][0])*t,p[a][1]+(p[b][1]-p[a][1])*t,t<.5?p[a][2]:p[b][2],s]; } };
+  return V; }
